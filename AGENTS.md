@@ -23,6 +23,7 @@
   Jina behavior with a live request (`tests/test_live.py` or curl). The Reader
   source of truth for headers is `src/dto/crawler-options.ts` in
   github.com/jina-ai/reader.
+- No bookkeeping comments.
 
 ## Invariants
 
@@ -30,7 +31,6 @@
   `count`). Every other setting is a constructor argument.
 - Tool names are `Jina_<method>`; the class name contains no `_` (llm 0.32+
   finds the toolbox with `tool_name.split("_")[0]`).
-- Never keep `api_key` in `self._config` (llm writes it to the logs database).
 - Send the API key only to `https://*.jina.ai`.
 - Errors are `JinaError` exceptions, never error dicts.
 - Check the domain policy before any request, and check the final URL

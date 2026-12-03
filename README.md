@@ -26,8 +26,7 @@ From a local clone: `llm install -e .`
 llm keys set jina          # or: export JINA_API_KEY=...
 ```
 
-Lookup order: `api_key` argument (Python API), `llm keys` alias `jina`,
-environment variable `JINA_API_KEY`.
+Lookup order: `llm keys` alias `jina`, environment variable `JINA_API_KEY`.
 
 | | Without a key | With a key |
 | --- | --- | --- |
@@ -37,10 +36,11 @@ environment variable `JINA_API_KEY`.
 Jina can change these values. The response header `x-ratelimit-limit` gives
 the current limit.
 
-Do not put a key in the `-T` argument (`-T 'Jina(api_key="...")'`). llm 0.32+
-writes toolbox arguments to the logs database. The plugin removes `api_key`
-from that record, so a conversation that continues with `llm -c` must find the
-key with `llm keys` or `JINA_API_KEY`.
+The key is not a toolbox argument, also not in the Python API: llm 0.32+
+writes toolbox arguments to the logs database. `Jina(api_key="...")` is
+refused with an error. Versions 0.1.x had this argument; with llm 0.38+ they
+wrote its value to the logs database (table `tool_instances`). Replace a key
+that was used that way.
 
 ## Usage
 
@@ -132,7 +132,6 @@ tokens, and the model (or text injected into a page) cannot change them.
 | `timeout` | `60` | HTTP timeout in seconds; the plugin raises it to at least `page_timeout + 30` |
 | `reader_url` | `https://r.jina.ai/` | for example a self-hosted Reader |
 | `search_url` | `https://s.jina.ai/` | |
-| `api_key` | none | Python API only; see above |
 
 Domains are host names (`docs.python.org`, `*.example.com` and `example.com`
 are the same). Give a list (`["a.com", "b.org"]`) or a comma-separated string.
@@ -247,7 +246,7 @@ print(response.text())
 | --- | --- | --- |
 | Per-query parameters only; settings on the constructor | kept | prompt tokens; also the model cannot change security settings |
 | `<Class>_` tool prefix | kept, via `super().tools()` and a filter | no copy of llm internals |
-| key from `llm keys` (two aliases) or env; `api_key` removed from `_config` | kept, one alias `jina` | key is also never sent to a non-Jina endpoint |
+| key from `llm keys` (two aliases) or env; `api_key` removed from `_config` | one alias `jina` or env; no `api_key` argument | llm 0.38 assigns `_config` after `__init__`, so a removal in `__init__` has no effect; key is also never sent to a non-Jina endpoint |
 | `BRAVE_UNTRUSTED_CONTENT` markers on each snippet | markers only on page `content`; short fields sanitized and shortened; generic marker and special-token patterns; tag characters removed | JSON already delimits short fields; markers on each snippet cost tokens |
 | marker id from `tool_call_id` (Brave TODO) | random id | a page author cannot predict a random id; the log already links results to calls |
 | errors as dicts | exceptions | llm logs exceptions and `--td` shows them |

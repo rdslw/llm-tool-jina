@@ -162,13 +162,19 @@ def test_constructor_rejects_invalid_settings():
 # --- Persisted config (llm -c) and API key ------------------------------------
 
 
-def test_api_key_is_removed_from_persisted_config():
-    toolbox = Jina("read,search", api_key="jina_secret", allowed_domains=["docs.python.org"])
-    assert toolbox._config["api_key"] is None
+def test_persisted_config_has_no_api_key():
+    toolbox = Jina("read,search", allowed_domains=["docs.python.org"])
+    assert "api_key" not in toolbox._config
     assert toolbox._config["tools"] == "read,search"
     assert toolbox._config["allowed_domains"] == ["docs.python.org"]
-    assert toolbox._explicit_api_key == "jina_secret"
-    assert "jina_secret" not in json.dumps(toolbox._config)
+
+
+def test_api_key_argument_is_refused():
+    # llm writes each constructor argument to the logs database.
+    with pytest.raises(TypeError, match="api_key"):
+        Jina(api_key="jina_secret")
+    with pytest.raises(TypeError, match="api_key"):
+        instantiate_from_spec({"Jina": Jina}, 'Jina({"api_key": "jina_secret"})')
 
 
 def test_persisted_config_rebuilds_the_same_toolbox():
@@ -185,10 +191,8 @@ def test_key_lookup_order(monkeypatch, isolated_keys):
     assert Jina()._api_key() is None
     monkeypatch.setenv("JINA_API_KEY", "env-key")
     assert Jina()._api_key() == "env-key"
-    (isolated_keys / "keys.json").write_text(json.dumps({"jina": "stored-key", "other": "alias-key"}))
+    (isolated_keys / "keys.json").write_text(json.dumps({"jina": "stored-key"}))
     assert Jina()._api_key() == "stored-key"
-    assert Jina(api_key="explicit-key")._api_key() == "explicit-key"
-    assert Jina(api_key="other")._api_key() == "alias-key"
 
 
 # --- read: request ------------------------------------------------------------
@@ -659,16 +663,17 @@ class ToolCallingModel(llm.Model):
         yield ""
 
 
-def test_chain_runs_tools_and_logs_config_without_key(http):
+def test_chain_runs_tools_and_logs_config_without_key(http, monkeypatch):
     import sqlite_utils
     from llm.migrations import migrate
 
+    monkeypatch.setenv("JINA_API_KEY", "jina_secret_key")
     http.add(FakeResponse(page("Chain page text", tokens=4)))
     model = ToolCallingModel(
         ("Jina_read", {"url": "https://example.com/"}),
         ("Jina_read", {"url": "https://blocked.example/"}),
     )
-    toolbox = Jina(api_key="jina_secret_key", blocked_domains="blocked.example")
+    toolbox = Jina(blocked_domains="blocked.example")
     chain = model.chain("read it", tools=[toolbox])
     assert chain.text().strip() == "done"
 

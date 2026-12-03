@@ -490,7 +490,6 @@ class Jina(llm.Toolbox):
         self,
         tools: Union[str, list[str]] = DEFAULT_TOOLS,
         *,
-        api_key: Optional[str] = None,
         max_tokens: int = DEFAULT_MAX_TOKENS,
         max_page_tokens: int = DEFAULT_MAX_PAGE_TOKENS,
         allowed_domains: Union[str, list[str], None] = None,
@@ -506,9 +505,6 @@ class Jina(llm.Toolbox):
 
         Args:
             tools: Comma-separated tool names: read, search, or all. Default: read.
-            api_key: Jina API key or an llm key alias (Python API only; the
-                CLI should use `llm keys set jina`). Removed from the
-                persisted toolbox config.
             max_tokens: Approximate size of one part returned by read.
             max_page_tokens: Jina cuts a page at this size (X-Max-Tokens). It
                 limits the Jina tokens that one read can use.
@@ -547,14 +543,7 @@ class Jina(llm.Toolbox):
             self._timeout = max(self._timeout, float(page_timeout + PAGE_TIMEOUT_MARGIN))
         self._reader_url = _check_endpoint("reader_url", reader_url)
         self._search_url = _check_endpoint("search_url", search_url)
-        self._explicit_api_key = api_key
         self._pages: collections.OrderedDict[str, _Page] = collections.OrderedDict()
-        # llm.Toolbox records the constructor arguments in self._config before
-        # this __init__ runs. llm 0.32+ writes that config to the logs database
-        # and uses it to rebuild the toolbox for `llm -c`. Never let a key go
-        # that way: a continued conversation finds the key again via _api_key().
-        if self._config.get("api_key"):
-            self._config["api_key"] = None
 
     def tools(self) -> Iterable[llm.Tool]:
         # llm.Toolbox.tools() gives one tool per public method, named
@@ -662,8 +651,8 @@ class Jina(llm.Toolbox):
     # -- Internals -----------------------------------------------------------
 
     def _api_key(self) -> Optional[str]:
-        # Order: explicit key (or alias), `llm keys` alias jina, JINA_API_KEY.
-        return llm.get_key(input=self._explicit_api_key, alias=KEY_ALIAS, env=KEY_ENV) or None
+        # Order: `llm keys` alias jina, JINA_API_KEY.
+        return llm.get_key(alias=KEY_ALIAS, env=KEY_ENV) or None
 
     def _post(self, endpoint: str, body: dict[str, Any], headers: dict[str, str]) -> dict[str, Any]:
         key = self._api_key() if _is_jina_endpoint(endpoint) else None
